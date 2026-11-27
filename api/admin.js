@@ -3,12 +3,13 @@
  * Requires the header  Authorization: Bearer <ADMIN_PASSWORD>  (a Vercel env var).
  *
  * actions:
- *   overview                      -> { subscribers, sends }
+ *   overview                      -> { subscribers, sends, contacts }
  *   preview  { content }          -> { html }   (rendered case-study email)
  *   send     { content, test }    -> sends one test copy to info@mswe.in
  *   send     { content, recipients: [emails] } -> sends to up to 25 subscribers per call
  *   log      { subject, sent, failed }          -> records a finished campaign
  *   remove   { email }            -> removes a subscriber
+ *   removeContact { email }       -> removes a contact from the visiting-card QR list
  *
  * content = { subject, headline, body, ctaLabel?, ctaUrl?, imageUrl? }
  */
@@ -111,10 +112,11 @@ async function handler(req, res) {
   try {
     switch (input.action) {
       case 'overview': {
-        const [subscribers, sends] = await Promise.all([store.list(), store.sends()]);
+        const [subscribers, sends, contacts] = await Promise.all([store.list(), store.sends(), store.contacts()]);
         return send(res, 200, 'ok', null, null, {
           subscribers: subscribers.map(({ email, subscribedAt, source }) => ({ email, subscribedAt, source })),
           sends,
+          contacts,
           from: cfg.from,
           testTo: cfg.to,
         });
@@ -168,6 +170,13 @@ async function handler(req, res) {
         if (!EMAIL_RE.test(email)) return send(res, 422, 'Invalid email address.');
         const removed = await store.remove(email);
         return send(res, 200, removed ? `${email} was removed.` : `${email} was not on the list.`);
+      }
+
+      case 'removeContact': {
+        const email = cleanLine(input.email, 150);
+        if (!EMAIL_RE.test(email)) return send(res, 422, 'Invalid email address.');
+        const removed = await store.removeContact(email);
+        return send(res, 200, removed ? `${email} was removed from contacts.` : `${email} was not in contacts.`);
       }
 
       default:

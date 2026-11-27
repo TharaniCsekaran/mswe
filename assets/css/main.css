@@ -7686,3 +7686,55 @@ button#mswePrivacyOk:disabled {
     overflow-wrap: anywhere;
   }
 }
+
+/* ===== Visiting-card QR popup (#connectModal, www.mswe.in/connect) ===== */
+.connectModal .modal-dialog {
+  max-width: 460px;
+}
+@media (max-width: 575.98px) {
+  .connectModal .modal-dialog {
+    margin: 12px;
+  }
+  .connectModal .modal-content {
+    border-radius: 18px;
+  }
+}
+.connect-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--muted);
+}
+.connect-done {
+  padding: 8px 0 4px;
+  text-align: center;
+}
+.connect-done-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  font-size: 28px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--grad-a), var(--grad-b));
+}
+.connect-done h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+}
+.connect-done p {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.connectModal.is-done .careersModal-sub {
+  display: none;
+}

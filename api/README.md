@@ -134,3 +134,29 @@ email from info@mswe.in.
   message, and a required consent tick for storing their details.
 * Uses the same `SMTP_PASS` as the contact form; nothing else to set up.
 * To deliver applications to a different inbox, set `CAREERS_TO` (e.g. `hr@mswe.in`).
+
+---
+
+# Visiting-card QR (connect popup)
+
+The QR on MSWE's visiting card opens **https://www.mswe.in/connect**. That address shows the
+normal home page (`vercel.json` rewrites `/connect` to `index.html`) with a popup asking for
+**name, email and mobile** (all required), an optional newsletter tick-box, and an **X** to close.
+Closing the popup leaves the visitor on the home page at `www.mswe.in/`. You can also open it
+from any link with `?connect`.
+
+On submit, `api/connect.js`:
+
+1. saves the contact in the Upstash database: it appears under **Visiting-card contacts** on
+   `/admin.html`, with search, CSV export and Remove. Someone who submits twice is updated,
+   not duplicated (the visit count goes up);
+2. emails the details to **info@mswe.in** (`MAIL_TO`) with Reply-To the person, so **Reply**
+   answers them;
+3. adds them to the newsletter **only if they ticked the box**;
+4. sends them a **thank-you email** from info@mswe.in (with an unsubscribe link if they
+   subscribed).
+
+The submission counts as received if it was saved **or** the email to info@mswe.in went out,
+so a database hiccup never loses a contact. Uses the same `SMTP_PASS`, database and
+`ADMIN_PASSWORD` as above; nothing else to set up. Limit: 5 submissions per connection per
+10 minutes.

@@ -2683,6 +2683,60 @@
   <i class="bi bi-arrow-up"></i>
 </button>
 
+<!-- Visiting-card QR popup: www.mswe.in/connect opens the site with this form (api/connect.js) -->
+<div class="modal fade careersModal connectModal" id="connectModal" tabindex="-1" aria-labelledby="connectModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="careersModal-hdr">
+          <span class="careersModal-tag">MSWE &middot; LET&#39;S CONNECT</span>
+          <h2 class="modal-title" id="connectModalTitle">Great to meet you!</h2>
+          <p class="careersModal-sub">Share your details and our team will get in touch.</p>
+        </div>
+        <button type="button" class="mdlclsbtn btn-close" data-bs-dismiss="modal" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+      <div class="modal-body">
+        <form class="contact-form careers-form" id="connect-form" novalidate>
+          <div class="contact-hp-field" aria-hidden="true">
+            <label for="cn-website">Leave this field empty</label>
+            <input type="text" id="cn-website" name="website" tabindex="-1" autocomplete="off">
+          </div>
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="cn-name" class="form-label">Name*</label>
+              <input type="text" class="form-control" id="cn-name" name="name" autocomplete="name" placeholder="Your full name" required>
+            </div>
+            <div class="col-12">
+              <label for="cn-email" class="form-label">Email*</label>
+              <input type="email" class="form-control" id="cn-email" name="email" autocomplete="email" inputmode="email" placeholder="you@email.com" required>
+            </div>
+            <div class="col-12">
+              <label for="cn-phone" class="form-label">Mobile number*</label>
+              <input type="tel" class="form-control" id="cn-phone" name="phone" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" required>
+            </div>
+            <div class="col-12">
+              <label class="careers-consent">
+                <input type="checkbox" id="cn-newsletter" name="newsletter">
+                <span>Also send me MSWE case studies and updates (you can unsubscribe any time).</span>
+              </label>
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-primary w-100" id="cn-submit">Connect with MSWE</button>
+              <p class="connect-note">We only use your details to get in touch with you. We never share them.</p>
+            </div>
+          </div>
+        </form>
+        <div class="connect-done" id="connect-done" hidden>
+          <span class="connect-done-icon" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+          <h3 id="connect-done-title">Thank you!</h3>
+          <p id="connect-done-text">We&#39;ve emailed you a confirmation. Our team will be in touch soon.</p>
+          <button type="button" class="btn btn-primary w-100" data-bs-dismiss="modal">Explore the website</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- MSWE Privacy Policy Modal -->
 <div class="modal fade mswePrivacyModal" id="mswePrivacyModal"
      tabindex="-1" aria-labelledby="mswePrivacyTitle"
@@ -4378,6 +4432,83 @@ $(document).ready(function () {
       button.textContent = label;
     });
   });
+})();
+</script>
+<script>
+/* Visiting-card QR popup: opens on www.mswe.in/connect (or ?connect), posts to api/connect.js */
+(function () {
+  var modalEl = document.getElementById('connectModal');
+  var form = document.getElementById('connect-form');
+  if (!modalEl || !form || !window.bootstrap) return;
+  var done = document.getElementById('connect-done');
+  var button = document.getElementById('cn-submit');
+  var fromQr = /^\/connect\/?$/.test(location.pathname) || /[?&]connect\b/.test(location.search);
+  var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  var $ = function (id) { return document.getElementById(id); };
+
+  function invalid(el, msg) {
+    el.classList.add('is-invalid');
+    toastr.warning(msg, 'Connect');
+    el.focus();
+    return false;
+  }
+  function check() {
+    form.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+    if ($('cn-name').value.trim().length < 2) return invalid($('cn-name'), 'Please enter your name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('cn-email').value.trim())) return invalid($('cn-email'), 'Please enter a valid email address.');
+    var phone = $('cn-phone').value.trim();
+    if (!/^\+?[0-9][0-9 ()-]{5,23}$/.test(phone) || phone.replace(/\D/g, '').length < 7) return invalid($('cn-phone'), 'Please enter a valid mobile number.');
+    return true;
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!check()) return;
+    var label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Sending...';
+    fetch('/api/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: $('cn-name').value.trim(), email: $('cn-email').value.trim(), phone: $('cn-phone').value.trim(),
+        newsletter: $('cn-newsletter').checked, website: $('cn-website').value,
+        source: fromQr ? 'QR card' : 'website'
+      })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
+    }).then(function (res) {
+      if (res.ok) {
+        $('connect-done-title').textContent = 'Thanks' + (res.data.first ? ', ' + res.data.first : '') + '!';
+        $('connect-done-text').textContent = res.data.emailed === false
+          ? 'We have your details. Our team will be in touch soon.'
+          : "We've emailed you a confirmation. Our team will be in touch soon.";
+        form.hidden = true;
+        done.hidden = false;
+        modalEl.classList.add('is-done');
+        form.reset();
+      } else {
+        toastr.error((res.data.message || 'Sorry, we could not send your details. Please email info@mswe.in.') +
+          (res.data.code ? '<br><small class="toast-debug">Error ' + res.status + ' \u00b7 ' + res.data.code + '</small>' : ''), 'Not sent');
+        console.error('[connect] submission failed', res.status, res.data);
+      }
+    }).catch(function (e) {
+      toastr.error('Network error: please check your connection and try again.', 'Not sent');
+      console.error('[connect] submission failed', e);
+    }).then(function () {
+      button.disabled = false;
+      button.textContent = label;
+    });
+  });
+
+  modalEl.addEventListener('hidden.bs.modal', function () {
+    form.hidden = false;
+    done.hidden = true;
+    modalEl.classList.remove('is-done');
+    // leave www.mswe.in/connect so a refresh shows the normal home page
+    if (fromQr && history.replaceState) history.replaceState(null, '', '/' + location.hash);
+  });
+  if (fromQr) modal.show();
 })();
 </script>
 </body>

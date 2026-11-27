@@ -10,6 +10,8 @@
  *   newsletter:subscribers   hash  email -> JSON {email, subscribedAt, source, id}
  *   newsletter:unsub         hash  id    -> email   (id is the secret in unsubscribe links)
  *   newsletter:sends         list  JSON {subject, at, sent, failed}  (latest 50)
+ *   connect:contacts         hash  email -> JSON {name, email, phone, source, newsletter, firstAt, lastAt, visits}
+ *                                  (people who filled in the visiting-card QR popup)
  */
 
 'use strict';
@@ -19,6 +21,7 @@ const crypto = require('crypto');
 const SUBS = 'newsletter:subscribers';
 const UNSUB = 'newsletter:unsub';
 const SENDS = 'newsletter:sends';
+const CONTACTS = 'connect:contacts';
 
 function redisSettings(env = process.env) {
   const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL || '';
@@ -120,6 +123,35 @@ function getStore(env = process.env) {
     },
     async sends() {
       return ((await redis(['LRANGE', SENDS, '0', '49'])) || []).map((s) => JSON.parse(s));
+    },
+
+    /* ---- contacts from the visiting-card QR popup (api/connect.js) ---- */
+
+    /** Saves or updates a contact. Returns {contact, isNew}. A repeat visit keeps the first date. */
+    async saveContact({ name, email, phone, source, newsletter }) {
+      const key = email.toLowerCase();
+      const now = new Date().toISOString();
+      const old = await redis(['HGET', CONTACTS, key]);
+      const prev = old ? JSON.parse(old) : null;
+      const contact = {
+        name, email, phone, source,
+        newsletter: Boolean(newsletter || (prev && prev.newsletter)),
+        firstAt: prev ? prev.firstAt : now,
+        lastAt: now,
+        visits: prev ? (prev.visits || 1) + 1 : 1,
+      };
+      await redis(['HSET', CONTACTS, key, JSON.stringify(contact)]);
+      return { contact, isNew: !prev };
+    },
+    /** All contacts, newest first. */
+    async contacts() {
+      const flat = (await redis(['HGETALL', CONTACTS])) || [];
+      const out = [];
+      for (let i = 1; i < flat.length; i += 2) out.push(JSON.parse(flat[i]));
+      return out.sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+    },
+    async removeContact(email) {
+      return (await redis(['HDEL', CONTACTS, email.toLowerCase()])) === 1;
     },
   };
 }

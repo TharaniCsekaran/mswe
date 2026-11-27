@@ -83,8 +83,10 @@ function frame(cfg, { preheader, eyebrow, headline, inner, unsub }) {
     </td></tr>
     <tr><td style="padding:20px 8px;color:${MUTED};font-size:12px;line-height:1.6">
       ${esc(ADDRESS)}<br>
-      You are receiving this because you subscribed to MSWE Insights at <a href="${cfg.siteUrl}" style="color:${MUTED}">mswe.in</a>.
-      <a href="${unsub}" style="color:${MUTED};text-decoration:underline">Unsubscribe</a>
+      ${unsub
+    ? `You are receiving this because you subscribed to MSWE Insights at <a href="${cfg.siteUrl}" style="color:${MUTED}">mswe.in</a>.
+      <a href="${unsub}" style="color:${MUTED};text-decoration:underline">Unsubscribe</a>`
+    : `You are receiving this one-time email because you shared your details with MSWE at <a href="${cfg.siteUrl}" style="color:${MUTED}">mswe.in</a>.`}
     </td></tr>
   </table>
 </td></tr></table>
@@ -165,4 +167,49 @@ function caseStudyEmail(cfg, sub, content) {
   };
 }
 
-module.exports = { welcomeEmail, caseStudyEmail, unsubscribeUrl, safeUrl, esc };
+/* ---- thank-you for connecting (visiting-card QR popup) -------------- */
+
+/**
+ * contact: { name, email }. sub: the newsletter subscriber record when they ticked
+ * the newsletter box (adds the unsubscribe link and headers), otherwise null.
+ */
+function thankYouEmail(cfg, contact, sub) {
+  const first = contact.name.split(' ')[0];
+  const subject = 'Thanks for connecting with MSWE';
+  const unsub = sub ? unsubscribeUrl(cfg, sub) : '';
+  const points = [
+    'Cybersecurity and AI training for students and faculty',
+    'Industry-aligned curriculum and mentorship for universities',
+    'Corporate cybersecurity awareness and expert services',
+  ];
+  const newsletterLine = sub
+    ? "You're also subscribed to MSWE Insights, so you'll get our case studies and updates, usually no more than a couple of emails a month."
+    : '';
+  const inner = `
+    <p style="margin:0 0 18px;color:${INK};font-size:16px;line-height:1.6">Thank you for sharing your details. Our team will get in touch with you soon.</p>
+    <p style="margin:0 0 10px;color:${INK};font-size:16px;line-height:1.6"><strong>What MSWE does:</strong></p>
+    <ul style="margin:0 0 20px;padding-left:20px;color:${INK};font-size:16px;line-height:1.6">${points.map((p) => `<li style="margin:0 0 8px">${esc(p)}</li>`).join('')}</ul>
+    ${newsletterLine ? `<p style="margin:0 0 18px;color:${INK};font-size:16px;line-height:1.6">${esc(newsletterLine)}</p>` : ''}
+    ${button(cfg.siteUrl, 'Explore mswe.in')}
+    <p style="margin:0 0 18px;color:${MUTED};font-size:14px;line-height:1.6">Have a question or a project in mind? Just reply to this email; it comes straight to our team.</p>`;
+  const html = frame(cfg, { preheader: 'Our team will get in touch with you soon.', eyebrow: 'MSWE', headline: `Great to meet you, ${first}!`, inner, unsub });
+  const text = [
+    `Great to meet you, ${first}!`, '',
+    'Thank you for sharing your details. Our team will get in touch with you soon.', '',
+    'What MSWE does:', ...points.map((p) => `- ${p}`), '',
+    ...(newsletterLine ? [newsletterLine, ''] : []),
+    `Explore mswe.in: ${cfg.siteUrl}`, '',
+    'Have a question or a project in mind? Just reply to this email; it comes straight to our team.',
+    ...(sub ? [textFooter(cfg, sub)] : ['', '--', ADDRESS,
+      'You are receiving this one-time email because you shared your details with MSWE at mswe.in.']),
+  ].join('\n');
+  return {
+    subject,
+    raw: buildEmail({
+      fromName: 'MSWE', from: cfg.from, to: contact.email, subject, text, html,
+      headers: sub ? listHeaders(cfg, sub) : undefined,
+    }),
+  };
+}
+
+module.exports = { welcomeEmail, caseStudyEmail, thankYouEmail, unsubscribeUrl, safeUrl, esc };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Newsletter Admin | MSWE</title>
+<title>Admin | MSWE</title>
 <link rel="icon" href="assets/images/mswe-dark.png">
 <style>
   :root {
@@ -67,7 +67,7 @@
 <!-- Sign in -->
 <main class="wrap" id="loginView">
   <form class="card login" id="loginForm">
-    <header class="top"><img src="assets/images/mswe-dark.png" alt=""><h1>Newsletter admin</h1></header>
+    <header class="top"><img src="assets/images/mswe-dark.png" alt=""><h1>MSWE admin</h1></header>
     <label for="pw">Admin password</label>
     <input id="pw" type="password" autocomplete="current-password" required>
     <div class="btns"><button class="primary" type="submit">Sign in</button></div>
@@ -79,11 +79,12 @@
 <main class="wrap" id="appView" hidden>
   <header class="top">
     <img src="assets/images/mswe-dark.png" alt="">
-    <h1>Newsletter admin</h1>
+    <h1>MSWE admin</h1>
     <button type="button" id="logout">Sign out</button>
   </header>
 
   <div class="stats">
+    <div class="stat"><b id="statContacts">0</b><span>Visiting-card contacts</span></div>
     <div class="stat"><b id="statSubs">0</b><span>Subscribers</span></div>
     <div class="stat"><b id="statNew">0</b><span>New in the last 30 days</span></div>
     <div class="stat"><b id="statSends">0</b><span>Case studies sent</span></div>
@@ -132,6 +133,22 @@
   </div>
 
   <section class="card" style="margin-top:16px">
+    <h2>Visiting-card contacts</h2>
+    <p class="sub">People who scanned the QR on the visiting card and shared their details. Each one is also emailed to info@mswe.in.</p>
+    <div class="toolbar">
+      <input id="contactSearch" type="search" placeholder="Search name, email or mobile">
+      <button type="button" id="btnContactExport">Export CSV</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Newsletter</th><th>Date</th><th></th></tr></thead>
+        <tbody id="contactsBody"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="contactsEmpty" hidden>No contacts yet. Details shared through the visiting-card QR appear here.</p>
+  </section>
+
+  <section class="card">
     <h2>Subscribers</h2>
     <div class="toolbar">
       <input id="search" type="search" placeholder="Search email">
@@ -165,7 +182,7 @@
   var KEY_PW = 'mswe-admin-pw';
   var KEY_DRAFT = 'mswe-admin-draft';
   var FIELDS = ['subject', 'headline', 'body', 'ctaLabel', 'ctaUrl', 'imageUrl'];
-  var state = { subscribers: [], sends: [] };
+  var state = { subscribers: [], sends: [], contacts: [] };
 
   var $ = function (id) { return document.getElementById(id); };
   var store = {
@@ -235,12 +252,15 @@
   function render(data) {
     state.subscribers = data.subscribers || [];
     state.sends = data.sends || [];
+    state.contacts = data.contacts || [];
+    $('statContacts').textContent = state.contacts.length;
     var monthAgo = Date.now() - 30 * 864e5;
     $('statSubs').textContent = state.subscribers.length;
     $('statNew').textContent = state.subscribers.filter(function (s) { return Date.parse(s.subscribedAt) > monthAgo; }).length;
     $('statSends').textContent = state.sends.length;
     $('btnSend').textContent = 'Send to all ' + state.subscribers.length + ' subscriber' + (state.subscribers.length === 1 ? '' : 's');
     renderSubs();
+    renderContacts();
     var tb = $('sendsBody');
     tb.textContent = '';
     state.sends.forEach(function (s) {
@@ -275,6 +295,58 @@
       });
     $('subsEmpty').hidden = state.subscribers.length > 0;
   }
+  function renderContacts() {
+    var q = $('contactSearch').value.trim().toLowerCase();
+    var tb = $('contactsBody');
+    tb.textContent = '';
+    state.contacts
+      .filter(function (c) { return !q || [c.name, c.email, c.phone].join(' ').toLowerCase().indexOf(q) !== -1; })
+      .forEach(function (c) {
+        var tr = document.createElement('tr');
+        var cells = [c.name, c.email, c.phone, c.newsletter ? 'Yes' : 'No', fmtDate(c.lastAt)];
+        cells.forEach(function (v, i) {
+          var td = document.createElement('td');
+          if (i === 1) {
+            td.className = 'email';
+            var a = document.createElement('a'); a.href = 'mailto:' + v; a.textContent = v; td.appendChild(a);
+          } else if (i === 2) {
+            var t = document.createElement('a'); t.href = 'tel:' + String(v).replace(/[^+0-9]/g, ''); t.textContent = v; td.appendChild(t);
+          } else td.textContent = v;
+          tr.appendChild(td);
+        });
+        var td = document.createElement('td');
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Remove';
+        b.addEventListener('click', function () {
+          if (!confirm('Remove ' + c.name + ' (' + c.email + ') from contacts?')) return;
+          call('removeContact', { email: c.email }).then(refresh).catch(function (e) { alert(errText(e)); });
+        });
+        td.appendChild(b);
+        tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    $('contactsEmpty').hidden = state.contacts.length > 0;
+  }
+  function downloadCsv(rows, name) {
+    var csv = rows.map(function (r) {
+      return r.map(function (v) {
+        v = String(v == null ? '' : v);
+        if (/^(=|@|[+\-](?![0-9 ]))/.test(v)) v = "'" + v; // stop spreadsheet formulas (phone numbers like +91 stay as they are)
+        return '"' + v.replace(/"/g, '""') + '"';
+      }).join(',');
+    }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = name + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  $('contactSearch').addEventListener('input', renderContacts);
+  $('btnContactExport').addEventListener('click', function () {
+    downloadCsv([['name', 'email', 'mobile', 'newsletter', 'first_connected', 'last_connected', 'visits', 'source']]
+      .concat(state.contacts.map(function (c) {
+        return [c.name, c.email, c.phone, c.newsletter ? 'yes' : 'no', c.firstAt, c.lastAt, c.visits, c.source];
+      })), 'mswe-contacts');
+  });
   function refresh() { return call('overview').then(render); }
   $('search').addEventListener('input', renderSubs);
   $('btnRefresh').addEventListener('click', function () { refresh().catch(function (e) { alert(errText(e)); }); });
