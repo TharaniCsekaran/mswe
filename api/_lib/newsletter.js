@@ -18,6 +18,18 @@ const esc = (s) => String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
+/** MSWE's five services, kept short for emails. */
+const SERVICES = [
+  ['Learning & Development', 'cybersecurity and AI training for students, faculty and companies'],
+  ['Hire Our SME', 'senior experts for short-term cybersecurity needs'],
+  ['Cybersecurity Delivery', 'BAU operations and security implementations'],
+  ['Governance, Risk & Compliance', 'audits, gap assessments and compliance'],
+  ['Product Development', 'our in-house products AYE and PawMatch, plus custom builds'],
+];
+const servicesHtml = () => `<ul style="margin:0 0 20px;padding-left:20px;color:${INK};font-size:16px;line-height:1.6">${SERVICES
+  .map(([label, text]) => `<li style="margin:0 0 8px"><strong>${esc(label)}:</strong> ${esc(text)}</li>`).join('')}</ul>`;
+const servicesText = () => SERVICES.map(([label, text]) => `- ${label}: ${text}`);
+
 const unsubscribeUrl = (cfg, sub) => `${cfg.siteUrl}/api/unsubscribe?id=${sub.id}`;
 
 /** Only http(s) links are allowed in buttons and images. */
@@ -124,6 +136,8 @@ function welcomeEmail(cfg, sub) {
     <p style="margin:0 0 18px;color:${INK};font-size:16px;line-height:1.6">Thanks for subscribing. You'll hear from us when we have something worth your time, usually no more than a couple of emails a month.</p>
     <p style="margin:0 0 10px;color:${INK};font-size:16px;line-height:1.6"><strong>What you'll get:</strong></p>
     <ul style="margin:0 0 20px;padding-left:20px;color:${INK};font-size:16px;line-height:1.6">${points.map((p) => `<li style="margin:0 0 8px">${esc(p)}</li>`).join('')}</ul>
+    <p style="margin:0 0 10px;color:${INK};font-size:16px;line-height:1.6"><strong>What MSWE does:</strong></p>
+    ${servicesHtml()}
     ${button(cfg.siteUrl, 'Explore mswe.in')}
     <p style="margin:0 0 18px;color:${MUTED};font-size:14px;line-height:1.6">Have a project in mind? Just reply to this email; it comes straight to our team.</p>`;
   const html = frame(cfg, { preheader: 'Case studies and insights from the MSWE team.', eyebrow: 'MSWE Insights', headline: 'Welcome aboard!', inner, unsub });
@@ -131,6 +145,7 @@ function welcomeEmail(cfg, sub) {
     'Welcome aboard!', '',
     "Thanks for subscribing to MSWE Insights. You'll hear from us when we have something worth your time, usually no more than a couple of emails a month.", '',
     "What you'll get:", ...points.map((p) => `- ${p}`), '',
+    'What MSWE does:', ...servicesText(), '',
     `Explore mswe.in: ${cfg.siteUrl}`, '',
     'Have a project in mind? Just reply to this email; it comes straight to our team.',
     textFooter(cfg, sub),
@@ -177,18 +192,13 @@ function thankYouEmail(cfg, contact, sub) {
   const first = contact.name.split(' ')[0];
   const subject = 'Thanks for connecting with MSWE';
   const unsub = sub ? unsubscribeUrl(cfg, sub) : '';
-  const points = [
-    'Cybersecurity and AI training for students and faculty',
-    'Industry-aligned curriculum and mentorship for universities',
-    'Corporate cybersecurity awareness and expert services',
-  ];
   const newsletterLine = sub
     ? "You're also subscribed to MSWE Insights, so you'll get our case studies and updates, usually no more than a couple of emails a month."
     : '';
   const inner = `
     <p style="margin:0 0 18px;color:${INK};font-size:16px;line-height:1.6">Thank you for sharing your details. Our team will get in touch with you soon.</p>
     <p style="margin:0 0 10px;color:${INK};font-size:16px;line-height:1.6"><strong>What MSWE does:</strong></p>
-    <ul style="margin:0 0 20px;padding-left:20px;color:${INK};font-size:16px;line-height:1.6">${points.map((p) => `<li style="margin:0 0 8px">${esc(p)}</li>`).join('')}</ul>
+    ${servicesHtml()}
     ${newsletterLine ? `<p style="margin:0 0 18px;color:${INK};font-size:16px;line-height:1.6">${esc(newsletterLine)}</p>` : ''}
     ${button(cfg.siteUrl, 'Explore mswe.in')}
     <p style="margin:0 0 18px;color:${MUTED};font-size:14px;line-height:1.6">Have a question or a project in mind? Just reply to this email; it comes straight to our team.</p>`;
@@ -196,7 +206,7 @@ function thankYouEmail(cfg, contact, sub) {
   const text = [
     `Great to meet you, ${first}!`, '',
     'Thank you for sharing your details. Our team will get in touch with you soon.', '',
-    'What MSWE does:', ...points.map((p) => `- ${p}`), '',
+    'What MSWE does:', ...servicesText(), '',
     ...(newsletterLine ? [newsletterLine, ''] : []),
     `Explore mswe.in: ${cfg.siteUrl}`, '',
     'Have a question or a project in mind? Just reply to this email; it comes straight to our team.',
