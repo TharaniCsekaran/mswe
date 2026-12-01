@@ -51,6 +51,8 @@
   th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
   th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
   td.email { word-break: break-all; }
+  td.msgcell { min-width: 220px; white-space: pre-wrap; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #EEF0FF; color: #3E3BB8; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .tablewrap { max-height: 420px; overflow: auto; }
   .bar { height: 8px; background: #ECEEF5; border-radius: 99px; overflow: hidden; margin-top: 14px; }
   .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .3s; }
@@ -84,6 +86,7 @@
   </header>
 
   <div class="stats">
+    <div class="stat"><b id="statEnquiries">0</b><span>Website enquiries</span></div>
     <div class="stat"><b id="statContacts">0</b><span>Visiting-card contacts</span></div>
     <div class="stat"><b id="statSubs">0</b><span>Subscribers</span></div>
     <div class="stat"><b id="statNew">0</b><span>New in the last 30 days</span></div>
@@ -133,6 +136,22 @@
   </div>
 
   <section class="card" style="margin-top:16px">
+    <h2>Website enquiries</h2>
+    <p class="sub">Messages sent through the contact form on mswe.in. Each one is also emailed to info@mswe.in.</p>
+    <div class="toolbar">
+      <input id="enquirySearch" type="search" placeholder="Search name, company, email or message">
+      <button type="button" id="btnEnquiryExport">Export CSV</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Date</th><th>Source</th><th>Name</th><th>Company</th><th>Email</th><th>Mobile</th><th>Topics</th><th>Message</th><th></th></tr></thead>
+        <tbody id="enquiriesBody"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="enquiriesEmpty" hidden>No enquiries yet. Messages from the website's contact form appear here.</p>
+  </section>
+
+  <section class="card">
     <h2>Visiting-card contacts</h2>
     <p class="sub">People who scanned the QR on the visiting card and shared their details. Each one is also emailed to info@mswe.in.</p>
     <div class="toolbar">
@@ -182,7 +201,7 @@
   var KEY_PW = 'mswe-admin-pw';
   var KEY_DRAFT = 'mswe-admin-draft';
   var FIELDS = ['subject', 'headline', 'body', 'ctaLabel', 'ctaUrl', 'imageUrl'];
-  var state = { subscribers: [], sends: [], contacts: [] };
+  var state = { subscribers: [], sends: [], contacts: [], enquiries: [] };
 
   var $ = function (id) { return document.getElementById(id); };
   var store = {
@@ -254,6 +273,8 @@
     state.sends = data.sends || [];
     state.contacts = data.contacts || [];
     $('statContacts').textContent = state.contacts.length;
+    state.enquiries = data.enquiries || [];
+    $('statEnquiries').textContent = state.enquiries.length;
     var monthAgo = Date.now() - 30 * 864e5;
     $('statSubs').textContent = state.subscribers.length;
     $('statNew').textContent = state.subscribers.filter(function (s) { return Date.parse(s.subscribedAt) > monthAgo; }).length;
@@ -261,6 +282,7 @@
     $('btnSend').textContent = 'Send to all ' + state.subscribers.length + ' subscriber' + (state.subscribers.length === 1 ? '' : 's');
     renderSubs();
     renderContacts();
+    renderEnquiries();
     var tb = $('sendsBody');
     tb.textContent = '';
     state.sends.forEach(function (s) {
@@ -326,6 +348,35 @@
       });
     $('contactsEmpty').hidden = state.contacts.length > 0;
   }
+  function renderEnquiries() {
+    var q = $('enquirySearch').value.trim().toLowerCase();
+    var tb = $('enquiriesBody');
+    tb.textContent = '';
+    state.enquiries
+      .filter(function (e) { return !q || [e.name, e.company, e.email, e.phone, e.message].join(' ').toLowerCase().indexOf(q) !== -1; })
+      .forEach(function (e) {
+        var tr = document.createElement('tr');
+        function cell(text, cls) { var td = document.createElement('td'); if (cls) td.className = cls; td.textContent = text || ''; tr.appendChild(td); return td; }
+        cell(fmtDate(e.at));
+        var src = cell(''); var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = e.source || 'Website enquiry'; src.appendChild(tag);
+        cell(e.position ? e.name + ' (' + e.position + ')' : e.name);
+        cell(e.company);
+        var em = cell('', 'email'); var a = document.createElement('a'); a.href = 'mailto:' + e.email; a.textContent = e.email; em.appendChild(a);
+        var ph = cell(''); var t = document.createElement('a'); t.href = 'tel:' + String(e.phone || '').replace(/[^+0-9]/g, ''); t.textContent = e.phone || ''; ph.appendChild(t);
+        cell((e.topics || []).join(', '));
+        cell(e.message, 'msgcell');
+        var td = document.createElement('td');
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Remove';
+        b.addEventListener('click', function () {
+          if (!confirm('Remove the enquiry from ' + e.name + ' (' + e.email + ')?')) return;
+          call('removeEnquiry', { id: e.id }).then(refresh).catch(function (err) { alert(errText(err)); });
+        });
+        td.appendChild(b);
+        tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    $('enquiriesEmpty').hidden = state.enquiries.length > 0;
+  }
   function downloadCsv(rows, name) {
     var csv = rows.map(function (r) {
       return r.map(function (v) {
@@ -340,6 +391,13 @@
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
+  $('enquirySearch').addEventListener('input', renderEnquiries);
+  $('btnEnquiryExport').addEventListener('click', function () {
+    downloadCsv([['date', 'source', 'name', 'position', 'company', 'email', 'mobile', 'topics', 'message']]
+      .concat(state.enquiries.map(function (e) {
+        return [e.at, e.source || 'Website enquiry', e.name, e.position, e.company, e.email, e.phone, (e.topics || []).join('; '), e.message];
+      })), 'mswe-website-enquiries');
+  });
   $('contactSearch').addEventListener('input', renderContacts);
   $('btnContactExport').addEventListener('click', function () {
     downloadCsv([['name', 'email', 'mobile', 'newsletter', 'first_connected', 'last_connected', 'visits', 'source']]

@@ -12,6 +12,8 @@
  *   newsletter:sends         list  JSON {subject, at, sent, failed}  (latest 50)
  *   connect:contacts         hash  email -> JSON {name, email, phone, source, newsletter, firstAt, lastAt, visits}
  *                                  (people who filled in the visiting-card QR popup)
+ *   website:enquiries        hash  id    -> JSON {id, source, name, email, company, position, phone, topics, message, at}
+ *                                  (messages sent through the website's contact form, source "Website enquiry")
  */
 
 'use strict';
@@ -22,6 +24,7 @@ const SUBS = 'newsletter:subscribers';
 const UNSUB = 'newsletter:unsub';
 const SENDS = 'newsletter:sends';
 const CONTACTS = 'connect:contacts';
+const ENQUIRIES = 'website:enquiries';
 
 function redisSettings(env = process.env) {
   const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL || '';
@@ -152,6 +155,31 @@ function getStore(env = process.env) {
     },
     async removeContact(email) {
       return (await redis(['HDEL', CONTACTS, email.toLowerCase()])) === 1;
+    },
+
+    /* ---- enquiries from the website contact form (api/contact.js) ---- */
+
+    /** Saves one enquiry (every message is kept, even from the same person). Returns it. */
+    async saveEnquiry({ name, email, company, position, phone, topics, message }) {
+      const enquiry = {
+        id: crypto.randomBytes(8).toString('hex'),
+        source: 'Website enquiry',
+        name, email, company, position, phone, topics, message,
+        at: new Date().toISOString(),
+      };
+      await redis(['HSET', ENQUIRIES, enquiry.id, JSON.stringify(enquiry)]);
+      return enquiry;
+    },
+    /** All enquiries, newest first. */
+    async enquiries() {
+      const flat = (await redis(['HGETALL', ENQUIRIES])) || [];
+      const out = [];
+      for (let i = 1; i < flat.length; i += 2) out.push(JSON.parse(flat[i]));
+      return out.sort((a, b) => b.at.localeCompare(a.at));
+    },
+    async removeEnquiry(id) {
+      if (!/^[a-f0-9]{16}$/.test(String(id))) return false;
+      return (await redis(['HDEL', ENQUIRIES, id])) === 1;
     },
   };
 }

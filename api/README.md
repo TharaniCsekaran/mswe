@@ -5,6 +5,11 @@ runs automatically as a serverless function. It validates the enquiry and emails
 it to **info@mswe.in** through GoDaddy's SMTP server for Titan mailboxes (`smtpout.secureserver.net`).
 The visitor's address is set as *Reply-To*, so pressing **Reply** in Titan answers them.
 
+Once the Upstash Redis database is connected (see the newsletter section), every enquiry is also
+saved and listed on **/admin.html** under **Website enquiries**, labelled "Website enquiry".
+If the email fails but the enquiry was saved, the visitor still sees a success message,
+because the enquiry is not lost.
+
 No npm packages are needed: the function uses only Node's built-in modules.
 
 ## One-time setup
